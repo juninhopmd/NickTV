@@ -1,23 +1,21 @@
 package com.nicktv.launcher.ui
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.Rect
+import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
+import android.graphics.drawable.StateListDrawable
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
-import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextClock
 import android.widget.TextView
 import com.nicktv.launcher.R
 import com.nicktv.launcher.data.AppEntry
-import com.nicktv.launcher.data.Art
 import com.nicktv.launcher.logic.DockConfig
-import kotlin.math.max
 
 data class HomeState(
     val apps: List<AppEntry>,
@@ -31,7 +29,8 @@ data class HomeState(
     val loading: Boolean = false,
     val cinematic: Boolean = false,
     val motion: Boolean = false,
-    /** Apps abertos recentemente que não estão no dock (fileira "Recentes" acima da grade). */
+    val performanceMode: Boolean = true,
+    /** Apps abertos recentemente que não estão nos favoritos. */
     val recent: List<AppEntry> = emptyList(),
 )
 
@@ -44,14 +43,7 @@ enum class Shortcut(val icon: LineIcon.Kind, val label: Int, val hint: Int) {
     CUSTOMIZE(LineIcon.Kind.CUSTOMIZE, R.string.shortcut_customize, R.string.shortcut_customize_hint),
 }
 
-/**
- * Tela inicial. Duas "páginas" numa rolagem vertical:
- *  1. saudação e data à esquerda; atalhos numa cápsula de vidro e relógio à direita; nome do app
- *     em foco; dock de vidro com 4 apps;
- *  2. "Recentes" e a grade com todos os apps (aparecem ao apertar para baixo a partir do dock).
- * A ordem da grade não muda sozinha: os apps usados aparecem só na fileira "Recentes".
- * Toda medida é proporcional a uma tela 1920x1080 (ver [Scale]).
- */
+/** Tela inicial compacta: favoritos e primeiros apps visíveis na mesma página. */
 class HomeScreen(context: Context) : FrameLayout(context) {
     interface Listener {
         fun onLaunch(app: AppEntry)
@@ -61,384 +53,339 @@ class HomeScreen(context: Context) : FrameLayout(context) {
     }
 
     private enum class Section { DOCK, RECENT, ALL }
-
     private data class TileTag(val pkg: String?, val section: Section)
 
     var listener: Listener? = null
-
     private val s = Scale.of(context)
     private val ambient = AmbientView(context)
-    private val scroll = PagedScroll(context)
+    private val scroll = FocusScroll(context)
     private val column = LinearLayout(context)
-    private val homePage = LinearLayout(context)
+    private val header = LinearLayout(context)
+    private val dockPanel = FrameLayout(context)
+    private val dockRow = LinearLayout(context)
     private val gridPage = LinearLayout(context)
     private val greetingView = TextView(context)
     private val dateView = TextClock(context)
     private val clockView = TextClock(context)
-    private val heroTitle = TextView(context)
-    private val heroHint = TextView(context)
-    private val dockRow = LinearLayout(context)
-    private val dockGlow = FocusGlow(context, s, s.px(DOCK_TILE_W), s.px(DOCK_TILE_H), DOCK_FOCUS_SCALE)
+    private val focusLabel = TextView(context)
     private var state: HomeState? = null
-    private var pendingGridScroll = false
+    private var dockGlow: FocusGlow? = null
+    private var backgroundKey: Pair<Int, Int>? = null
 
     init {
-        clipChildren = false
         addView(ambient, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-
         scroll.isVerticalScrollBarEnabled = false
         scroll.overScrollMode = View.OVER_SCROLL_NEVER
-        scroll.isSmoothScrollingEnabled = true
-        column.apply {
-            orientation = LinearLayout.VERTICAL
-            clipChildren = false
-            clipToPadding = false
-        }
-        column.addView(buildHomePage(), LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, context.resources.displayMetrics.heightPixels))
-        column.addView(buildGridPage(), LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        scroll.addView(column, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        addView(scroll, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+        column.orientation = LinearLayout.VERTICAL
+        column.setPadding(s.px(PAD), s.px(44), s.px(PAD), s.px(60))
+        column.addView(buildHeader(), LinearLayout.LayoutParams(-1, -2))
+        column.addView(buildFavorites(), LinearLayout.LayoutParams(-1, -2).apply { topMargin = s.px(28) })
+        gridPage.orientation = LinearLayout.VERTICAL
+        column.addView(gridPage, LinearLayout.LayoutParams(-1, -2).apply { topMargin = s.px(32) })
+        scroll.addView(column, LayoutParams(-1, -2))
+        addView(scroll, LayoutParams(-1, -1))
     }
 
-    private fun buildHomePage(): View = homePage.apply {
+    private fun buildHeader(): View = header.apply {
         orientation = LinearLayout.VERTICAL
-        clipChildren = false
-        clipToPadding = false
-        setPadding(s.px(96), s.px(56), s.px(96), s.px(44))
-
         val top = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            clipChildren = false
         }
         val left = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         left.addView(TextView(context).apply {
-            textStyle(s, 42, 0xFF60A5FA.toInt(), Weight.SEMIBOLD)
-            text = context.getString(R.string.app_name)
+            textStyle(s, 46, 0xFF60A5FA.toInt(), Weight.SEMIBOLD)
+            text = context.getString(R.string.brand_name)
         })
-        greetingView.textStyle(s, 24, white(0.92f), Weight.MEDIUM)
-        dateView.textStyle(s, 23, white(0.52f))
+        greetingView.textStyle(s, 25, white(0.92f), Weight.MEDIUM)
+        dateView.textStyle(s, 23, white(0.65f))
         dateView.format12Hour = "EEEE, d 'de' MMMM"
         dateView.format24Hour = "EEEE, d 'de' MMMM"
         left.addView(greetingView)
-        left.addView(dateView, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = s.px(8) })
-        top.addView(left, LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f))
+        left.addView(dateView)
+        top.addView(left, LinearLayout.LayoutParams(0, -2, 1f))
+        clockView.textStyle(s, 48, white(0.98f), Weight.MEDIUM)
+        clockView.fontFeatureSettings = "tnum"
+        top.addView(clockView)
+        addView(top, LinearLayout.LayoutParams(-1, -2))
 
-        val pill = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            clipChildren = false
-            clipToPadding = false
-            background = GlassDrawable(s.f(36), s.f(2).coerceAtLeast(1f), 0.8f)
-            setPadding(s.px(8), s.px(8), s.px(8), s.px(8))
-        }
-        Shortcut.values().forEachIndexed { index, shortcut ->
-            val button = ShortcutButton(context, s, shortcut.icon, context.getString(shortcut.label))
-            button.setOnClickListener { listener?.onShortcut(shortcut) }
-            button.onFocus = { focused ->
-                if (focused) {
-                    scroll.smoothScrollTo(0, 0)
-                    showHero(context.getString(shortcut.label), context.getString(shortcut.hint), state?.theme?.accent)
+        val shortcuts = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL }
+        // Ações mais usadas aparecem primeiro; as entradas da TV permanecem disponíveis.
+        val order = listOf(Shortcut.NETWORK, Shortcut.SETTINGS, Shortcut.CUSTOMIZE, Shortcut.INPUTS, Shortcut.HDMI, Shortcut.LIVE_TV)
+        order.forEachIndexed { index, shortcut ->
+            val button = TextView(context).apply {
+                textStyle(s, 25, white(0.95f), Weight.MEDIUM)
+                gravity = Gravity.CENTER
+                isSingleLine = true
+                ellipsize = TextUtils.TruncateAt.END
+                text = context.getString(shortcut.label)
+                contentDescription = text
+                isFocusable = true
+                isFocusableInTouchMode = true
+                isClickable = true
+                background = StateListDrawable().apply {
+                    addState(intArrayOf(android.R.attr.state_focused), shape(0xFF183D67.toInt(), 0xFF60A5FA.toInt()))
+                    addState(intArrayOf(), shape(0xFF19283C.toInt(), 0xFF2B425F.toInt()))
+                }
+                setOnClickListener { listener?.onShortcut(shortcut) }
+                setOnFocusChangeListener { v, focused ->
+                    if (focused) {
+                        reveal(v)
+                        showFocus(context.getString(shortcut.label), context.getString(shortcut.hint))
+                    }
                 }
             }
-            pill.addView(button, LinearLayout.LayoutParams(s.px(56), s.px(56)).apply { if (index > 0) marginStart = s.px(6) })
+            shortcuts.addView(button, LinearLayout.LayoutParams(0, s.px(60), 1f).apply {
+                if (index > 0) marginStart = s.px(12)
+            })
         }
-        top.addView(pill)
-        clockView.textStyle(s, 44, white(0.95f), Weight.MEDIUM)
-        clockView.fontFeatureSettings = "tnum" // números de mesma largura: o relógio não "pula"
-        top.addView(clockView, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { marginStart = s.px(40) })
-        addView(top, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-
-        heroTitle.textStyle(s, 72, white(1f), Weight.SEMIBOLD)
-        heroTitle.isSingleLine = true
-        heroTitle.ellipsize = TextUtils.TruncateAt.END
-        heroHint.textStyle(s, 26, white(0.6f))
-        addView(heroTitle, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = s.px(88) })
-        addView(heroHint, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = s.px(14) })
-
-        addView(View(context), LinearLayout.LayoutParams(1, 0, 1f))
-
-        addView(TextView(context).apply {
-            textStyle(s, 30, white(0.9f), Weight.SEMIBOLD)
-            text = context.getString(R.string.favorites)
-        }, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = s.px(12) })
-        val panel = FrameLayout(context).apply {
-            background = GlassDrawable(s.f(48), s.f(2).coerceAtLeast(1f))
-            clipChildren = false
-            clipToPadding = false
-            // Folga para o tile em foco crescer (10%) sem encostar na borda do vidro.
-            setPadding(s.px(40), s.px(34), s.px(40), s.px(34))
-        }
-        dockRow.orientation = LinearLayout.HORIZONTAL
-        dockRow.clipChildren = false
-        dockRow.clipToPadding = false
-        panel.addView(dockRow, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
-        dockGlow.attachTo(panel)
-        addView(panel, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL })
-
-        addView(TextView(context).apply {
-            textStyle(s, 22, white(0.45f), Weight.MEDIUM)
-            text = context.getString(R.string.all_apps)
-            val chevron = LineIcon(LineIcon.Kind.CHEVRON_DOWN, white(0.45f)).apply { setBounds(0, 0, s.px(26), s.px(26)) }
-            setCompoundDrawables(chevron, null, null, null)
-            compoundDrawablePadding = s.px(8)
-        }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
-            topMargin = s.px(30)
-            gravity = Gravity.CENTER_HORIZONTAL
-        })
+        addView(shortcuts, LinearLayout.LayoutParams(-1, -2).apply { topMargin = s.px(22) })
     }
 
-    private fun buildGridPage(): View = gridPage.apply {
+    private fun shape(fill: Int, stroke: Int): GradientDrawable = GradientDrawable().apply {
+        setColor(fill)
+        cornerRadius = s.f(14)
+        setStroke(s.px(2).coerceAtLeast(1), stroke)
+    }
+
+    private fun buildFavorites(): View = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
-        clipChildren = false
-        clipToPadding = false
-        // Pelo menos uma tela de altura: com poucos apps a rolagem ainda encaixa a grade no topo.
-        minimumHeight = context.resources.displayMetrics.heightPixels
-        setPadding(s.px(96), s.px(24), s.px(96), s.px(120))
+        val titleRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        titleRow.addView(TextView(context).apply {
+            textStyle(s, 34, white(0.98f), Weight.SEMIBOLD)
+            text = context.getString(R.string.favorites)
+        })
+        focusLabel.textStyle(s, 24, white(0.72f), Weight.MEDIUM)
+        focusLabel.gravity = Gravity.END
+        focusLabel.isSingleLine = true
+        focusLabel.ellipsize = TextUtils.TruncateAt.END
+        titleRow.addView(focusLabel, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = s.px(28) })
+        addView(titleRow, LinearLayout.LayoutParams(-1, -2))
+        dockPanel.clipChildren = false
+        dockRow.orientation = LinearLayout.HORIZONTAL
+        dockRow.clipChildren = false
+        dockPanel.addView(dockRow, LayoutParams(-1, -2))
+        addView(dockPanel, LinearLayout.LayoutParams(-1, -2).apply { topMargin = s.px(14) })
     }
 
     fun bind(newState: HomeState) {
-        val focusedTag = findFocus()?.tag as? TileTag
+        val focused = findFocus()?.tag as? TileTag
         state = newState
-        val theme = newState.theme
-        if (newState.blackWallpaper) ambient.setColors(0xFF000000.toInt(), 0xFF000000.toInt()) else ambient.setColors(theme.top, theme.bottom)
-        ambient.setGlowEnabled(newState.glow)
-        ambient.setArtEnabled(newState.cinematic)
-        ambient.setMotionEnabled(newState.motion)
-        val clockFormat = if (newState.clock24) "HH:mm" else "h:mm"
+        val colors = if (newState.blackWallpaper) Pair(0xFF000000.toInt(), 0xFF000000.toInt())
+            else Pair(newState.theme.top, newState.theme.bottom)
+        val effects = !newState.performanceMode && (newState.glow || newState.cinematic)
+        ambient.setGlowEnabled(effects && newState.glow)
+        ambient.setArtEnabled(effects && newState.cinematic)
+        ambient.setMotionEnabled(effects && newState.cinematic && newState.motion)
+        ambient.visibility = if (effects) View.VISIBLE else View.GONE
+        if (effects) {
+            background = null
+            backgroundKey = null
+            ambient.setColors(colors.first, colors.second)
+        } else if (backgroundKey != colors) {
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(colors.first, colors.second))
+            backgroundKey = colors
+        }
+        scroll.isSmoothScrollingEnabled = !newState.performanceMode
+        val clockFormat = if (newState.clock24) "HH:mm" else "h:mm a"
         clockView.format24Hour = clockFormat
         clockView.format12Hour = clockFormat
         setGreeting(newState.greeting)
         buildDock(newState)
         buildSections(newState)
 
-        val restored = focusedTag?.let { tag -> findTile(tag) }
+        val restored = focused?.let { findTile(it) }
         if (restored != null) restored.requestFocus() else focusDock()
-        val first = newState.dock.firstOrNull() ?: newState.apps.firstOrNull()
-        if (restored == null) {
-            when {
-                newState.loading -> showHero(context.getString(R.string.hero_empty), "", theme.accent)
-                first != null -> showApp(first)
-                else -> showHero(context.getString(R.string.app_name), context.getString(R.string.no_apps), theme.accent)
-            }
+        if (findFocus()?.tag !is TileTag) {
+            showFocus(context.getString(if (newState.loading) R.string.hero_empty else R.string.app_name))
         }
     }
 
     fun setGreeting(text: String?) {
-        greetingView.visibility = if (text == null) View.GONE else View.VISIBLE
-        greetingView.text = text ?: ""
-    }
-
-    fun focusDock() {
-        val target = dockRow.getChildAt(0) ?: findViewWithTag<View>(state?.apps?.firstOrNull()?.let { TileTag(it.packageName, Section.ALL) })
-        target?.requestFocus()
-    }
-
-    /** Topo e dock na hora, sem animação (ao voltar para o launcher). */
-    fun resetToTop() {
-        scroll.scrollTo(0, 0)
-        focusDock()
-        post { scroll.scrollTo(0, 0) } // o ScrollView pode rolar de novo ao ajustar o foco
-    }
-
-    /** Volta ao topo e ao dock. Retorna true se estava rolado para a grade. */
-    fun scrollToTop(): Boolean {
-        val wasScrolled = scroll.scrollY > 0
-        scroll.smoothScrollTo(0, 0)
-        focusDock()
-        return wasScrolled
-    }
-
-    /** Usado nos prints: mostra a grade, sem animação. */
-    fun previewGrid() {
-        pendingGridScroll = true
-        requestLayout()
-    }
-
-    /** Usado nos prints: destaca um tile do dock, sem animação. */
-    fun previewFocusDock(index: Int) {
-        for (i in 0 until dockRow.childCount) {
-            val other = dockRow.getChildAt(i) as? TileView ?: continue
-            other.setFocusedLook(i == index, animate = false)
-        }
-        val app = state?.dock?.getOrNull(index) ?: return
-        showApp(app, animate = false)
-    }
-
-    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
-        super.onLayout(changed, left, top, right, bottom)
-        if (pendingGridScroll) {
-            pendingGridScroll = false
-            scroll.scrollTo(0, gridPage.top)
-        }
-    }
-
-    private fun showHero(title: String, hint: String, color: Int?, animate: Boolean = true, art: Bitmap? = null) {
-        setHeroText(title, hint, animate)
-        ambient.show(art, color, animate)
-    }
-
-    private fun showApp(app: AppEntry, animate: Boolean = true) {
-        showHero(app.label, "", app.artColor, animate, if (state?.cinematic == true) app.backdrop else null)
-    }
-
-    /** O título troca na hora e entra com um leve fade e subida (o foco nunca espera a animação). */
-    private fun setHeroText(title: String, hint: String, animate: Boolean) {
-        val same = heroTitle.text.toString() == title && heroHint.text.toString() == hint
-        if (same && animate) return
-        heroTitle.text = title
-        heroHint.text = hint
-        heroHint.visibility = if (hint.isEmpty()) View.INVISIBLE else View.VISIBLE
-        for (view in arrayOf(heroTitle, heroHint)) {
-            view.animate().cancel()
-            if (animate && Motion.enabled()) {
-                view.alpha = 0.35f
-                view.translationY = s.f(10)
-                view.animate().alpha(1f).translationY(0f).setDuration(280).setInterpolator(Motion.EASE).start()
-            } else {
-                view.alpha = 1f
-                view.translationY = 0f
-            }
-        }
+        val value = text.orEmpty()
+        val visibility = if (text == null) View.GONE else View.VISIBLE
+        if (greetingView.visibility != visibility) greetingView.visibility = visibility
+        if (greetingView.text.toString() != value) greetingView.text = value
     }
 
     private fun findTile(tag: TileTag): View? = findViewWithTag(tag)
 
-    /**
-     * Rolagem por página: ao entrar na grade ela encaixa no topo; depois, a fileira em foco fica
-     * a 30% da altura da tela, sem cortar o título nem a fileira.
-     */
-    private fun scrollToTile(tile: View) {
-        val rect = Rect(0, 0, tile.width, tile.height)
-        column.offsetDescendantRectToMyCoords(tile, rect)
-        scroll.smoothScrollTo(0, max(gridPage.top, rect.top - (height * 0.30f).toInt()))
+    fun focusDock() {
+        val current = state ?: return
+        val first = current.dock.firstOrNull()?.let { findTile(TileTag(it.packageName, Section.DOCK)) }
+            ?: findTile(TileTag(null, Section.DOCK))
+            ?: current.apps.firstOrNull()?.let { findTile(TileTag(it.packageName, Section.ALL)) }
+        first?.requestFocus()
     }
 
-    private fun bindTile(tile: TileView, app: AppEntry, section: Section, glow: FocusGlow) {
+    fun resetToTop() {
+        if (scroll.scrollY != 0) scroll.scrollTo(0, 0)
+        focusDock()
+    }
+
+    fun scrollToTop(): Boolean {
+        val wasScrolled = scroll.scrollY > 0
+        resetToTop()
+        return wasScrolled
+    }
+
+    private fun showFocus(title: String, hint: String = "") {
+        val text = if (hint.isBlank()) title else "$title · $hint"
+        if (focusLabel.text.toString() != text) focusLabel.text = text
+        if (ambient.visibility == View.VISIBLE) {
+            ambient.show(null, state?.theme?.accent, animate = false)
+        }
+    }
+
+    private fun showApp(app: AppEntry) {
+        if (focusLabel.text.toString() != app.label) focusLabel.text = app.label
+        if (ambient.visibility == View.VISIBLE) {
+            ambient.show(if (state?.cinematic == true) app.backdrop else null, app.artColor, animate = false)
+        }
+    }
+
+    /** O foco já visível não aciona rolagem; em modo econômico o salto ocorre uma única vez. */
+    private fun reveal(view: View) {
+        if (view.width == 0 || view.height == 0 || scroll.height == 0) {
+            view.post { if (view.hasFocus() && view.width > 0 && view.height > 0 && scroll.height > 0) reveal(view) }
+            return
+        }
+        val rect = Rect(0, 0, view.width, view.height)
+        column.offsetDescendantRectToMyCoords(view, rect)
+        val margin = s.px(20)
+        val start = scroll.scrollY
+        val end = start + scroll.height
+        val target = when {
+            rect.top - margin < start -> (rect.top - margin).coerceAtLeast(0)
+            rect.bottom + margin > end -> (rect.bottom + margin - scroll.height).coerceAtLeast(0)
+            else -> start
+        }
+        if (target == start) return
+        if (state?.performanceMode != false || !Motion.enabled()) scroll.scrollTo(0, target)
+        else scroll.smoothScrollTo(0, target)
+    }
+
+    private fun tileScale(state: HomeState) = if (state.performanceMode) 1f else 1.03f
+
+    private fun labelFor(text: String): TextView = TextView(context).apply {
+        textStyle(s, 25, white(0.82f), Weight.MEDIUM)
+        this.text = text
+        isSingleLine = true
+        ellipsize = TextUtils.TruncateAt.END
+    }
+
+    private fun appCell(app: AppEntry, section: Section, state: HomeState, width: Int, height: Int, glow: FocusGlow?): View {
+        val cell = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            clipChildren = false
+        }
+        val tile = TileView(context, s, tileScale(state), !state.performanceMode)
         tile.setArt(app.banner)
-        tile.glow = if (state?.glow == true) glow else null
+        tile.glow = glow
         tile.glowColor = app.artColor
         tile.contentDescription = app.label
         tile.tag = TileTag(app.packageName, section)
         tile.setOnClickListener { listener?.onLaunch(app) }
         tile.setOnLongClickListener { listener?.onOptions(app, section == Section.DOCK); true }
+        val label = labelFor(app.label)
+        tile.onFocus = { focused ->
+            label.setTextColor(if (focused) white(1f) else white(0.82f))
+            if (focused) { reveal(cell); showApp(app) }
+        }
+        cell.addView(tile, LinearLayout.LayoutParams(width, height))
+        cell.addView(label, LinearLayout.LayoutParams(width, -2).apply { topMargin = s.px(8) })
+        return cell
     }
 
     private fun buildDock(state: HomeState) {
         dockRow.removeAllViews()
-        val w = s.px(DOCK_TILE_W)
-        val h = s.px(DOCK_TILE_H)
-        val gap = s.px(32)
-        state.dock.forEachIndexed { index, app ->
-            val tile = TileView(context, s, DOCK_FOCUS_SCALE)
-            bindTile(tile, app, Section.DOCK, dockGlow)
-            tile.onFocus = { focused ->
-                if (focused) {
-                    scroll.smoothScrollTo(0, 0)
-                    showApp(app)
-                }
-            }
-            dockRow.addView(tile, LinearLayout.LayoutParams(w, h).apply { if (index > 0) marginStart = gap })
+        dockGlow?.detach()
+        dockGlow = null
+        val gap = s.px(GAP)
+        val usable = (s.px(1920) - 2 * s.px(PAD))
+        val w = (usable - gap * (DockConfig.SIZE - 1)) / DockConfig.SIZE
+        val h = w * 9 / 16
+        if (!state.performanceMode && state.glow) {
+            dockGlow = FocusGlow(context, s, w, h, tileScale(state)).also { it.attachTo(dockPanel) }
+        }
+        state.dock.forEachIndexed { i, app ->
+            dockRow.addView(appCell(app, Section.DOCK, state, w, h, dockGlow), LinearLayout.LayoutParams(w, -2).apply {
+                if (i > 0) marginStart = gap
+            })
         }
         if (state.dock.size < DockConfig.SIZE && !state.loading) {
-            val add = TileView(context, s, DOCK_FOCUS_SCALE)
-            val icon = LineIcon(LineIcon.Kind.ADD, white(0.75f))
-            val inset = s.px(62)
-            add.setArt(LayerDrawable(arrayOf(GlassDrawable(s.f(20), s.f(2).coerceAtLeast(1f), 0.8f), icon)).apply {
-                setLayerInset(1, inset * 2, inset, inset * 2, inset)
+            val cell = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL; clipChildren = false }
+            val add = TileView(context, s, tileScale(state), !state.performanceMode)
+            val icon = LineIcon(LineIcon.Kind.ADD, white(0.85f))
+            val iconSize = s.px(64).coerceAtMost(h)
+            add.setArt(LayerDrawable(arrayOf(shape(0xFF19283C.toInt(), 0xFF2B425F.toInt()), icon)).apply {
+                val insetX = (w - iconSize) / 2
+                val insetY = (h - iconSize) / 2
+                setLayerInset(1, insetX, insetY, insetX, insetY)
             })
-            add.glow = if (state.glow) dockGlow else null
+            add.glow = dockGlow
             add.glowColor = state.theme.accent
-            add.contentDescription = context.getString(R.string.dock_add_slot)
             add.tag = TileTag(null, Section.DOCK)
+            add.contentDescription = context.getString(R.string.dock_add_slot)
             add.setOnClickListener { listener?.onAddToDock() }
             add.onFocus = { focused ->
-                if (focused) {
-                    scroll.smoothScrollTo(0, 0)
-                    showHero(context.getString(R.string.dock_add_slot), "", state.theme.accent)
-                }
+                if (focused) { reveal(cell); showFocus(context.getString(R.string.dock_add_slot)) }
             }
-            dockRow.addView(add, LinearLayout.LayoutParams(w, h).apply { if (state.dock.isNotEmpty()) marginStart = gap })
+            cell.addView(add, LinearLayout.LayoutParams(w, h))
+            cell.addView(labelFor(context.getString(R.string.dock_add_slot)), LinearLayout.LayoutParams(w, -2).apply { topMargin = s.px(8) })
+            dockRow.addView(cell, LinearLayout.LayoutParams(w, -2).apply { if (state.dock.isNotEmpty()) marginStart = gap })
         }
     }
 
     private fun buildSections(state: HomeState) {
         gridPage.removeAllViews()
         val columns = state.columns.coerceIn(4, 6)
-        if (state.recent.isNotEmpty()) {
-            addSection(context.getString(R.string.recent_apps), state.recent.take(columns), Section.RECENT, columns)
-        }
-        addSection(context.getString(R.string.all_apps), state.apps, Section.ALL, columns)
+        addSection(context.getString(R.string.all_apps), state.apps, Section.ALL, columns, state)
         if (state.apps.isEmpty()) {
-            gridPage.addView(TextView(context).apply {
-                textStyle(s, 26, white(0.5f))
-                text = context.getString(if (state.loading) R.string.hero_empty else R.string.no_apps)
-            })
+            gridPage.addView(labelFor(context.getString(if (state.loading) R.string.hero_empty else R.string.no_apps)))
+        }
+        if (state.recent.isNotEmpty()) {
+            addSection(context.getString(R.string.recent_apps), state.recent.take(columns), Section.RECENT, columns, state)
         }
     }
 
-    private fun addSection(title: String, apps: List<AppEntry>, section: Section, columns: Int) {
+    private fun addSection(title: String, apps: List<AppEntry>, section: Section, columns: Int, state: HomeState) {
         gridPage.addView(TextView(context).apply {
-            textStyle(s, 36, white(0.9f), Weight.SEMIBOLD)
+            textStyle(s, 34, white(0.98f), Weight.SEMIBOLD)
             text = title
-        }, LinearLayout.LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply {
-            if (gridPage.childCount > 0) topMargin = s.px(16)
+        }, LinearLayout.LayoutParams(-1, -2).apply {
+            if (section == Section.RECENT) topMargin = s.px(22)
+            bottomMargin = s.px(14)
         })
-        if (apps.isEmpty()) return
-        val grid = GridLayout(context).apply {
-            columnCount = columns
-            clipChildren = false
-            clipToPadding = false
-        }
-        val holder = FrameLayout(context).apply {
-            clipChildren = false
-            clipToPadding = false
-            addView(grid, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
-        }
-        val gap = s.px(32)
-        val usable = s.px(1920 - 2 * 96)
+        val gap = s.px(GAP)
+        val usable = s.px(1920) - 2 * s.px(PAD)
         val w = (usable - gap * (columns - 1)) / columns
         val h = w * 9 / 16
-        val glow = FocusGlow(context, s, w, h, GRID_FOCUS_SCALE).also { it.attachTo(holder) }
-        apps.forEachIndexed { index, app ->
-            val cell = LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                clipChildren = false
-                clipToPadding = false
+        apps.chunked(columns).forEach { rowApps ->
+            val row = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; clipChildren = false }
+            val holder = FrameLayout(context).apply { clipChildren = false; addView(row, LayoutParams(-1, -2)) }
+            val glow = if (!state.performanceMode && state.glow) {
+                FocusGlow(context, s, w, h, tileScale(state)).also { it.attachTo(holder) }
+            } else null
+            rowApps.forEachIndexed { i, app ->
+                row.addView(appCell(app, section, state, w, h, glow), LinearLayout.LayoutParams(w, -2).apply {
+                    if (i > 0) marginStart = gap
+                })
             }
-            val tile = TileView(context, s, GRID_FOCUS_SCALE)
-            bindTile(tile, app, section, glow)
-            val label = TextView(context).apply {
-                textStyle(s, 22, white(0.6f))
-                text = app.label
-                isSingleLine = true
-                ellipsize = TextUtils.TruncateAt.END
-            }
-            tile.onFocus = { focused ->
-                label.setTextColor(if (focused) white(1f) else white(0.6f))
-                label.typeface = Fonts.get(context, if (focused) Weight.MEDIUM else Weight.REGULAR)
-                if (focused) {
-                    scrollToTile(tile)
-                    showApp(app)
-                }
-            }
-            cell.addView(tile, LinearLayout.LayoutParams(w, h))
-            cell.addView(label, LinearLayout.LayoutParams(w, LayoutParams.WRAP_CONTENT).apply { topMargin = s.px(16) })
-            grid.addView(cell, GridLayout.LayoutParams().apply {
-                width = w
-                if (index % columns != columns - 1) rightMargin = gap
-                bottomMargin = s.px(40)
-            })
+            gridPage.addView(holder, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = s.px(24) })
         }
-        gridPage.addView(holder, LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = s.px(32) })
+    }
+
+    private companion object {
+        const val PAD = 72
+        const val GAP = 22
     }
 }
 
-private const val DOCK_TILE_W = 320
-private const val DOCK_TILE_H = 180
-private const val DOCK_FOCUS_SCALE = 1.04f
-private const val GRID_FOCUS_SCALE = 1.04f
-
-/** Rolagem controlada pela tela inicial: o ScrollView não "persegue" o foco sozinho (evita pulos). */
-private class PagedScroll(context: Context) : ScrollView(context) {
+/** Impede que o ScrollView dispute a rolagem com a lógica de foco. */
+private class FocusScroll(context: Context) : ScrollView(context) {
     override fun computeScrollDeltaToGetChildRectOnScreen(rect: Rect): Int = 0
 }

@@ -33,6 +33,9 @@ class SettingsActivity : Activity() {
     }
 
     private fun rows(): List<Row> = listOf(
+        Row(R.string.settings_performance, { onOff(prefs.performanceMode) }) {
+            prefs.performanceMode = !prefs.performanceMode
+        },
         Row(R.string.settings_theme, { getString(Themes.byId(prefs.themeId).labelRes) }) {
             val index = Themes.ALL.indexOf(Themes.byId(prefs.themeId))
             prefs.themeId = Themes.ALL[(index + 1) % Themes.ALL.size].id

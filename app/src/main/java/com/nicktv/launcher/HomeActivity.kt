@@ -142,6 +142,7 @@ class HomeActivity : Activity(), HomeScreen.Listener {
                 dock = dock.mapNotNull { byPackage[it] },
                 recent = recent.mapNotNull { byPackage[it] },
                 motion = prefs.motion,
+                performanceMode = prefs.performanceMode,
                 theme = Themes.byId(prefs.themeId),
                 blackWallpaper = prefs.blackWallpaper,
                 glow = prefs.glow,

@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">NickTV</string>
+    <string name="brand_name">NickTV</string>
+    <string name="settings_performance">Modo econômico (desativa animações e efeitos)</string>
     <string name="dream_name">Relógio NickTV</string>
 
     <string name="greeting_morning">Bom dia</string>

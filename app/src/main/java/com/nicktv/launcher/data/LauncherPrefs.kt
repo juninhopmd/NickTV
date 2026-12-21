@@ -21,6 +21,10 @@ class LauncherPrefs(context: Context) {
         get() = csv(HIDDEN).toSet()
         set(value) = prefs.edit().putString(HIDDEN, value.joinToString(",")).apply()
 
+    var performanceMode: Boolean
+        get() = prefs.getBoolean(PERFORMANCE, true)
+        set(value) = prefs.edit().putBoolean(PERFORMANCE, value).apply()
+
     var themeId: String
         get() = prefs.getString(THEME, "noite") ?: "noite"
         set(value) = prefs.edit().putString(THEME, value).apply()
@@ -64,6 +68,7 @@ class LauncherPrefs(context: Context) {
 
     companion object {
         const val RECENT = "recent"
+        private const val PERFORMANCE = "performance_mode"
         private const val MOTION = "motion"
         private const val DOCK = "dock"
         private const val ORDER = "order"

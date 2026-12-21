@@ -32,6 +32,9 @@ class FocusGlow(
     private var sliding = false
     private var color = Color.TRANSPARENT
     private var colorAnimator: ValueAnimator? = null
+    private val layoutListener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+        if (!sliding) snap()
+    }
 
     // A saída de foco vem antes da entrada no vizinho: só apaga se nenhum tile da fileira pegou o foco.
     private val fadeOut = Runnable {
@@ -59,7 +62,17 @@ class FocusGlow(
             bottomMargin = -glowHeight
         })
         // Reposiciona quando a fileira é montada ou muda de lugar (o foco pode chegar antes do layout).
-        container.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> if (!sliding) snap() }
+        container.addOnLayoutChangeListener(layoutListener)
+    }
+
+    fun detach() {
+        removeCallbacks(fadeOut)
+        animate().cancel()
+        colorAnimator?.cancel()
+        container?.removeOnLayoutChangeListener(layoutListener)
+        container?.removeView(this)
+        container = null
+        target = null
     }
 
     fun show(tile: TileView, animate: Boolean) {

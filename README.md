@@ -1,3 +1,13 @@
+# NickTV — 0.1.1 Alpha Preview
+
+Esta branch de testes preserva a versão Alpha instalada no dispositivo. O APK de debug tem pacote `com.nicktv.launcher.preview`, permitindo instalação lado a lado, sem apagar o NickTV anterior. A variante release ainda utiliza `com.nicktv.launcher`.
+
+Mudanças: tela inicial compacta, favoritos e grade no mesmo fluxo de rolagem, atalhos textuais, modo econômico padrão, foco instantâneo, rolagem apenas quando necessária e fundo estático quando os efeitos estão desativados. A opção de efeitos continua disponível desativando o modo econômico em Personalizar.
+
+Validação de desempenho na TouroBox ainda pendente. O build de debug é assinado para testes, não para distribuição definitiva. Para abrir o preview: `adb shell am start -n com.nicktv.launcher.preview/com.nicktv.launcher.HomeActivity`. O launcher anterior permanece instalado e seu HOME preferido não é alterado explicitamente pelo aplicativo.
+
+---
+
 # NickTV — 0.1.0 Alpha
 
 Launcher Android TV independente com foco em TV boxes de pouca memória. Primeiro alvo: TouroBox V2, Android 10 (API 29), ARM de 32 bits no Android.
