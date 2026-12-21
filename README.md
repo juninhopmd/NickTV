@@ -50,4 +50,4 @@ O launcher não modifica firmware, não limpa malware do sistema e não garante 
 
 Derivado de [Clean TV](https://github.com/MarinelliPedro/clean-tv), commit `a6a1d51ed830387955f064047e18c4b5f4745a36`, pasta `launcher`, licença MIT original preservada em LICENSE. Créditos originais: MarinelliPedro e contribuidores do Clean TV. Fontes Inter sob SIL OFL 1.1 (arquivo no app). A versão inicial NickTV contém adaptações de identidade, descoberta de apps, preferências e informações de sistema.
 
-Estado: alpha em desenvolvimento; a compilação e o teste em dispositivo são etapas pendentes até que sejam executados e verificados.
+Estado: alpha em desenvolvimento. A [compilação e os testes unitários no GitHub Actions](https://github.com/juninhopmd/NickTV/actions/runs/50883394867) concluíram com sucesso. O [artefato APK de depuração](https://github.com/juninhopmd/NickTV/actions/runs/50883394867/artifacts/17474540106) está disponível enquanto não expirar. O teste no dispositivo físico ainda é pendente.
