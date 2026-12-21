@@ -1,0 +1,53 @@
+# NickTV — 0.1.0 Alpha
+
+Launcher Android TV independente com foco em TV boxes de pouca memória. Primeiro alvo: TouroBox V2, Android 10 (API 29), ARM de 32 bits no Android.
+
+## Fundação
+
+- Kotlin e Android Views nativas, sem bibliotecas de runtime externas.
+- Pacote independente: `com.nicktv.launcher`.
+- Android 8.0 ou superior (minSdk 26); compile/target SDK 34.
+- Favoritos, recentes, grade de apps, atalhos de sistema e ajustes com controle remoto.
+- Lista atividades LEANBACK_LAUNCHER e LAUNCHER, preferindo TV e evitando duplicar o pacote.
+- Efeitos cinematográficos, movimento e brilho desativados por padrão.
+- Tela local de dados de memória, armazenamento, versão do Android e arquitetura.
+- Sem permissão INTERNET, telemetria ou receptor externo de configuração.
+- Identidade inicial Nick Azul e foco com contorno azul.
+
+## Compilação
+
+JDK 17, SDK Android 34, Build Tools 34.0.0 e Android Studio ou Gradle Wrapper.
+
+No Windows, na pasta do projeto:
+
+```cmd
+gradlew.bat --no-daemon :app:testDebugUnitTest :app:assembleDebug
+```
+
+APK de teste: `app/build/outputs/apk/debug/app-debug.apk`.
+
+No Linux/macOS: `./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug`.
+
+A assinatura de depuração serve exclusivamente para teste. Para release, configure uma chave própria fora do Git via propriedade Gradle `nicktv.signing` apontando para arquivo local com storeFile, storePassword, keyAlias e keyPassword. Não publique senhas ou arquivos de chave.
+
+## Teste isolado na TouroBox
+
+Somente após a compilação e revisão, em rede isolada e mantendo o launcher anterior instalado:
+```cmd
+adb push app/build/outputs/apk/debug/app-debug.apk /data/local/tmp/NickTV.apk
+adb shell pm install -r /data/local/tmp/NickTV.apk
+adb shell am start -n com.nicktv.launcher/.HomeActivity
+```
+
+Teste o controle remoto, abertura de apps de TV e convencionais, favoritos e opções. Não altere o HOME padrão até concluir o teste. Se necessário, volte ao launcher anterior com:
+```cmd
+adb shell am start -n com.tvlauncher/.MainActivity
+```
+
+O launcher não modifica firmware, não limpa malware do sistema e não garante a segurança de um firmware antigo ou comprometido.
+
+## Origem e licenças
+
+Derivado de [Clean TV](https://github.com/MarinelliPedro/clean-tv), commit `a6a1d51ed830387955f064047e18c4b5f4745a36`, pasta `launcher`, licença MIT original preservada em LICENSE. Créditos originais: MarinelliPedro e contribuidores do Clean TV. Fontes Inter sob SIL OFL 1.1 (arquivo no app). A versão inicial NickTV contém adaptações de identidade, descoberta de apps, preferências e informações de sistema.
+
+Estado: alpha em desenvolvimento; a compilação e o teste em dispositivo são etapas pendentes até que sejam executados e verificados.
