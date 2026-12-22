@@ -1,3 +1,29 @@
+# NickTV — 0.2.0 Alpha Clean Preview
+
+Versão de teste independente (`com.nicktv.launcher.cleanpreview`); preserva os APKs Alpha anteriores e não muda automaticamente o HOME padrão.
+
+- Seis posições permanentes: Netflix, Prime Video, Disney+, Globoplay, Apple TV e YouTube. Um aplicativo de TV instalado tem prioridade; se não estiver instalado, OK abre sua ficha na Google Play (`com.android.vending`). Netflix e YouTube também reconhecem as variantes móveis existentes.
+- Google Play e Ajustes no topo. A grade adicional mostra somente apps com atividade de abertura e instalador registrado como Google Play, excluindo outros launchers. O registro do instalador não autentica APKs.
+- Fundo estático Nick Azul ou preto, fontes do sistema, foco imediato, relógio atualizado por minuto. Sem geração de banners, animações, entradas HDMI/AV, TV ao vivo, favoritos editáveis, recentes ou protetor de tela.
+- Sem permissão INTERNET no launcher, instalação automática, armazenamento auxiliar de APKs ou alteração de firmware.
+
+## Teste no dispositivo
+
+Apenas em rede isolada, com o launcher de recuperação preservado e sem contas sensíveis no firmware suspeito:
+
+```cmd
+adb install app-debug.apk
+adb shell am start -n com.nicktv.launcher.cleanpreview/com.nicktv.launcher.HomeActivity
+```
+
+Teste D-pad, abertura dos seis aplicativos instalados, ajustes e retorno. Não utilize a loja com uma conta Google antes de verificar a autenticidade do firmware e a certificação Play Protect. A presença do pacote da loja não prova autenticidade. As seis posições não incluem os APKs dos aplicativos de terceiros; disponibilidade, instalação, compatibilidade e DRM dependem da Play Store e do dispositivo.
+
+A substituição do firmware OEM, bootlogo/bootanimation e a limpeza física de partições **não** fazem parte deste APK. O fallback e as imagens de backup devem permanecer intactos.
+
+Compilação: JDK 17, SDK Android 34, `./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug`. A variante debug tem assinatura temporária de teste, não use como release final. Licença MIT e origem do projeto preservadas. As fontes Inter foram removidas desta versão.
+
+---
+
 # NickTV — 0.1.1 Alpha Preview
 
 Esta branch de testes preserva a versão Alpha instalada no dispositivo. O APK de debug tem pacote `com.nicktv.launcher.preview`, permitindo instalação lado a lado, sem apagar o NickTV anterior. A variante release ainda utiliza `com.nicktv.launcher`.
