@@ -1,3 +1,40 @@
+# NickTV — 0.3.0 Smart Control (preview)
+
+Esta cópia usa `com.nicktv.launcher.smartpreview` no debug, de modo que o NickTV Clean Preview instalado continua preservado. O launcher não muda automaticamente o HOME padrão. Esta é uma proposta de código para compilação local; o serviço ainda não foi testado no hardware.
+
+## Compilar no Windows
+
+Com JDK 17 e Android SDK 34 configurados no computador:
+
+```cmd
+gradlew.bat --no-daemon :app:testDebugUnitTest :app:assembleDebug
+adb install app\build\outputs\apk\debug\app-debug.apk
+adb shell am start -n com.nicktv.launcher.smartpreview/com.nicktv.launcher.HomeActivity
+```
+
+Use somente a variante debug durante a avaliação. Se o build falhar, não remova os launchers já instalados.
+
+## Ativar manualmente
+
+1. Abra Ajustes > Smart Control — ativar serviço.
+2. Habilite **NickTV Smart Control** na tela de acessibilidade do Android, somente se concordar com o acesso a eventos das teclas e a capacidade de executar gestos por comando seu. Se desejar, abra essa tela com `adb shell am start -a android.settings.ACCESSIBILITY_SETTINGS`.
+3. Abra o Chrome, Google Play ou YouTube. O modo padrão é direcional, sem overlay.
+4. **MENU** (ou F2, quando disponível) alterna o cursor. Em Ajustes, a opção "Cursor automático em apps Google" permite ativá-lo ao abrir um desses apps mesmo quando o controle não tem MENU.
+5. Setas: movimento; OK/Enter: clique; Page Up/Down ou Canal +/−: rolagem; Voltar: primeiro desativa o cursor, depois volta normalmente. MENU só é tratado nos apps suportados. As demais teclas passam normalmente ao sistema.
+6. Para revogar o serviço, abra Configurações > Acessibilidade e desative-o. A versão anterior do launcher continua instalada.
+7. O atalho "YouTube pelo navegador", em Ajustes, abre o site oficial no Chrome sem alterar o aplicativo YouTube.
+
+## Limites e privacidade
+
+- O filtro de teclas depende do suporte do firmware e pode ser reservado por outro serviço de acessibilidade já habilitado.
+- O serviço só usa o nome do pacote nas mudanças de janela para limitar o cursor a Chrome, Google Play e YouTube. Não lê a árvore de acessibilidade nem captura telas ou conteúdo digitado, não registra teclas, não acessa rede e não mantém animações contínuas.
+- Um toque só é enviado após ação explícita no controle. O cursor desaparece ao sair de um dos aplicativos suportados, ou ao pressionar Voltar/MENU no modo cursor.
+- A opção automática é desativada por padrão. Existe apenas a permissão protegida do serviço e seu consentimento pelo menu de acessibilidade.
+- Este preview não corrige incompatibilidade, DRM ou certificação de aplicativos Google. Não insira credenciais pessoais no firmware antigo antes de confirmar sua segurança e certificação.
+- Testar no aparelho: controle nativo com o serviço desligado, MENU/F2, cursor automático, clique, rolagem, mudança de app, Voltar, Home e revogação. Se o mouse não aparecer, confirme que o serviço está habilitado e que o firmware entrega os eventos. Não habilite por ADB por cima do consentimento manual.
+
+---
+
 # NickTV — 0.2.0 Alpha Clean Preview
 
 Versão de teste independente (`com.nicktv.launcher.cleanpreview`); preserva os APKs Alpha anteriores e não muda automaticamente o HOME padrão.

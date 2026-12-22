@@ -5,4 +5,6 @@
     <string name="cannot_open">Não foi possível abrir %1$s</string>
     <string name="settings_system">Informações do dispositivo</string>
     <string name="close">Voltar</string>
+    <string name="smart_control_name">NickTV Smart Control</string>
+    <string name="smart_control_description">Controle por cursor no Chrome, Google Play e YouTube. MENU ou F2 alterna o cursor; setas movem, OK clica e Voltar desativa. Não lê o conteúdo das telas, não registra teclas e não acessa a internet. Ative apenas se desejar esta função.</string>
 </resources>

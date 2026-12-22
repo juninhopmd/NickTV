@@ -2,6 +2,7 @@ package com.nicktv.launcher
 
 import android.app.Activity
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
@@ -62,6 +63,25 @@ class SettingsActivity : Activity() {
         row("Relógio", if (prefs.clock24) "24 horas" else "12 horas") {
             prefs.clock24 = !prefs.clock24
             it.text = if (prefs.clock24) "24 horas" else "12 horas"
+        }
+        
+        row("YouTube pelo navegador", "Abrir") {
+            runCatching {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com"))
+                    .setPackage("com.android.chrome"))
+            }.onFailure {
+                Toast.makeText(this, "Chrome indisponível.", Toast.LENGTH_SHORT).show()
+            }
+        }
+        row("Smart Control — ativar serviço", "Acessibilidade") { open(Settings.ACTION_ACCESSIBILITY_SETTINGS) }
+        row("Cursor automático em apps Google", if (prefs.autoCursor) "Ligado" else "Desligado") {
+            prefs.autoCursor = !prefs.autoCursor
+            it.text = if (prefs.autoCursor) "Ligado" else "Desligado"
+        }
+        val speeds = listOf("Lenta", "Média", "Rápida")
+        row("Velocidade do cursor", speeds[prefs.cursorSpeed]) {
+            prefs.cursorSpeed = (prefs.cursorSpeed + 1) % speeds.size
+            it.text = speeds[prefs.cursorSpeed]
         }
         row("Informações do dispositivo", "Abrir") { startActivity(Intent(this, SystemInfoActivity::class.java)) }
         list.addView(TextView(this).apply {

@@ -72,5 +72,19 @@
 
 
 
-</application>
+        <!-- Serviço opcional; somente o sistema pode vinculá-lo após autorização do usuário. -->
+        <service
+            android:name=".control.SmartControlService"
+            android:exported="true"
+            android:label="@string/smart_control_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/smart_control_service" />
+        </service>
+
+    </application>
 </manifest>
