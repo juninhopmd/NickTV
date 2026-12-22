@@ -1,3 +1,21 @@
+# NickTV — 0.3.1 Smart Web Preview
+
+A versão 0.3.0 do Smart Control foi validada pelo usuário na TouroBox: alternância por MENU, todas as direções, clique, rolagem, Google Play, Voltar e Home funcionaram. Esta versão mantém o código desse serviço intacto.
+
+- O cartão YouTube abre o site oficial `https://www.youtube.com` no Chrome por padrão, com indicação "Web". Não altera APKs do Google, não falsifica certificação e não exige novo login.
+- Em Ajustes > Abrir YouTube pelo, alterne entre Navegador e App nativo. Os outros cinco cartões não mudam.
+- Caso o Chrome esteja indisponível, a interface mostra um aviso e não instala nada automaticamente.
+- Pacote debug separado: `com.nicktv.launcher.smartwebpreview`, para evitar conflitos com a assinatura temporária de builds CI e preservar a versão 0.3.0 já testada.
+- Para testar o novo serviço, desative primeiro o serviço NickTV Smart Control anterior (apenas um serviço pode filtrar as teclas). Depois habilite NickTV Smart Control Web Preview pelo menu de acessibilidade. Não altere os launchers de recuperação até validar a nova versão.
+
+```cmd
+adb install app-debug.apk
+adb shell am start -n com.nicktv.launcher.smartwebpreview/com.nicktv.launcher.HomeActivity
+adb shell am start -a android.settings.ACCESSIBILITY_SETTINGS
+```
+
+---
+
 # NickTV — 0.3.0 Smart Control (preview)
 
 Esta cópia usa `com.nicktv.launcher.smartpreview` no debug, de modo que o NickTV Clean Preview instalado continua preservado. O launcher não muda automaticamente o HOME padrão. Esta é uma proposta de código para compilação local; o serviço ainda não foi testado no hardware.

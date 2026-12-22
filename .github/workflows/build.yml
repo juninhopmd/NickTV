@@ -29,6 +29,6 @@ jobs:
         run: chmod +x gradlew && ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: NickTV-0.3.0-smart-control-preview
+          name: NickTV-0.3.1-smart-web-preview
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error

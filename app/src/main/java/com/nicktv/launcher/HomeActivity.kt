@@ -26,6 +26,8 @@ class HomeActivity : Activity(), HomeScreen.Listener {
     private val main = Handler(Looper.getMainLooper())
     private var apps: List<AppEntry> = emptyList()
     private var generation = 0
+    private var loaded = false
+    private var lastYouTubeWeb = false
 
     private val packages = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) { reload() }
@@ -41,7 +43,7 @@ class HomeActivity : Activity(), HomeScreen.Listener {
         setContentView(home)
         window.setBackgroundDrawable(null)
         home.applyPreferences(prefs.blackWallpaper, prefs.clock24)
-        home.bind(emptyList(), false)
+        bindCatalog()
         val packageEvents = IntentFilter().apply {
             addAction(Intent.ACTION_PACKAGE_ADDED)
             addAction(Intent.ACTION_PACKAGE_REMOVED)
@@ -67,6 +69,7 @@ class HomeActivity : Activity(), HomeScreen.Listener {
     override fun onResume() {
         super.onResume()
         home.applyPreferences(prefs.blackWallpaper, prefs.clock24)
+        if (lastYouTubeWeb != prefs.youtubeWeb) bindCatalog()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -93,12 +96,24 @@ class HomeActivity : Activity(), HomeScreen.Listener {
                 if (isFinishing || isDestroyed || token != generation) return@post
                 if (list != null) {
                     apps = list
-                    home.bind(apps, true)
+                    loaded = true
+                    bindCatalog()
                 } else {
                     Toast.makeText(this, "Não foi possível atualizar os aplicativos.", Toast.LENGTH_SHORT).show()
                 }
             }
         }
+    }
+
+    private fun bindCatalog() {
+        lastYouTubeWeb = prefs.youtubeWeb
+        home.bind(apps, loaded, lastYouTubeWeb)
+    }
+
+    override fun onYouTubeWeb() {
+        startSafely(Intent(Intent.ACTION_VIEW, Uri.parse(StreamingCatalog.YOUTUBE_WEB))
+            .setPackage(StreamingCatalog.CHROME)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), "YouTube pelo Chrome")
     }
 
     override fun onLaunch(app: AppEntry) {

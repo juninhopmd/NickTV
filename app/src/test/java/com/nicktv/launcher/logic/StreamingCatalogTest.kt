@@ -17,6 +17,14 @@ class StreamingCatalogTest {
         assertNull(netflix.installedPackage(setOf("com.google.play")))
     }
 
+    @Test fun onlyYouTubeCanUseOfficialWebRoute() {
+        val web = StreamingCatalog.services.filter { StreamingCatalog.usesWeb(it, true) }
+        assertEquals(listOf("YouTube"), web.map { it.label })
+        assertTrue(StreamingCatalog.services.none { StreamingCatalog.usesWeb(it, false) })
+        assertEquals("https://www.youtube.com", StreamingCatalog.YOUTUBE_WEB)
+        assertEquals("com.android.chrome", StreamingCatalog.CHROME)
+    }
+
     @Test fun extrasArePlayInstalledAndNeverOtherLaunchers() {
         val store = StreamingCatalog.PLAY_STORE
         assertTrue(StreamingCatalog.showExtra("com.example.player", store, emptySet()))

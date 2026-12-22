@@ -2,7 +2,6 @@ package com.nicktv.launcher
 
 import android.app.Activity
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import android.view.Gravity
@@ -65,13 +64,9 @@ class SettingsActivity : Activity() {
             it.text = if (prefs.clock24) "24 horas" else "12 horas"
         }
         
-        row("YouTube pelo navegador", "Abrir") {
-            runCatching {
-                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com"))
-                    .setPackage("com.android.chrome"))
-            }.onFailure {
-                Toast.makeText(this, "Chrome indisponível.", Toast.LENGTH_SHORT).show()
-            }
+        row("Abrir YouTube pelo", if (prefs.youtubeWeb) "Navegador" else "App nativo") {
+            prefs.youtubeWeb = !prefs.youtubeWeb
+            it.text = if (prefs.youtubeWeb) "Navegador" else "App nativo"
         }
         row("Smart Control — ativar serviço", "Acessibilidade") { open(Settings.ACTION_ACCESSIBILITY_SETTINGS) }
         row("Cursor automático em apps Google", if (prefs.autoCursor) "Ligado" else "Desligado") {

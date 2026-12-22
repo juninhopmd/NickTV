@@ -21,6 +21,7 @@ class HomeScreen(context: Context) : ScrollView(context) {
     interface Listener {
         fun onLaunch(app: AppEntry)
         fun onInstall(service: StreamingService)
+        fun onYouTubeWeb()
         fun onStore()
         fun onSettings()
     }
@@ -134,17 +135,21 @@ class HomeScreen(context: Context) : ScrollView(context) {
         catalog.addView(row, LinearLayout.LayoutParams(-1, -2).apply { topMargin = s.px(20) })
     }
 
-    fun bind(apps: List<AppEntry>, loaded: Boolean) {
+    fun bind(apps: List<AppEntry>, loaded: Boolean, youtubeWeb: Boolean) {
         val oldTag = findFocus()?.tag
         catalog.removeAllViews()
         catalog.addView(title("Streaming"))
         val byPackage = apps.associateBy { it.packageName }
         val basic = StreamingCatalog.services.map { service ->
             val entry = service.installedPackage(byPackage.keys)?.let { byPackage[it] }
-            card(service.label, entry?.icon, if (!loaded) null else if (entry == null) "Instalar" else null,
-                service.tvPackage) {
-                if (entry == null) { if (loaded) listener?.onInstall(service) }
-                else listener?.onLaunch(entry)
+            val web = StreamingCatalog.usesWeb(service, youtubeWeb)
+            val status = if (web) "Web" else if (loaded && entry == null) "Instalar" else null
+            card(service.label, entry?.icon, status, service.tvPackage) {
+                when {
+                    web -> listener?.onYouTubeWeb()
+                    entry != null -> listener?.onLaunch(entry)
+                    loaded -> listener?.onInstall(service)
+                }
             }
         }
         firstFocus = basic.firstOrNull()

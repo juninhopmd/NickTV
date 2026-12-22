@@ -17,4 +17,8 @@ class LauncherPrefs(context: Context) {
     var cursorSpeed: Int
         get() = prefs.getInt("cursor_speed", 1).coerceIn(0, 2)
         set(value) = prefs.edit().putInt("cursor_speed", value.coerceIn(0, 2)).apply()
+    var youtubeWeb: Boolean
+        get() = prefs.getBoolean("youtube_web", true)
+        set(value) = prefs.edit().putBoolean("youtube_web", value).apply()
 }
+

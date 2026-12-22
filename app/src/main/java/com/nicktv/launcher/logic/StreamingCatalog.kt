@@ -8,13 +8,18 @@ data class StreamingService(val label: String, val tvPackage: String, val altern
 /** Atalhos para os apps de TV na Google Play. Não inclui nem baixa APKs. */
 object StreamingCatalog {
     const val PLAY_STORE = "com.android.vending"
+    const val CHROME = "com.android.chrome"
+    const val YOUTUBE_TV = "com.google.android.youtube.tv"
+    const val YOUTUBE_WEB = "https://www.youtube.com"
+    fun usesWeb(service: StreamingService, preferWeb: Boolean): Boolean =
+        preferWeb && service.tvPackage == YOUTUBE_TV
     val services = listOf(
         StreamingService("Netflix", "com.netflix.ninja", "com.netflix.mediaclient"),
         StreamingService("Prime Video", "com.amazon.amazonvideo.livingroom"),
         StreamingService("Disney+", "com.disney.disneyplus"),
         StreamingService("Globoplay", "com.globo.globotv"),
         StreamingService("Apple TV", "com.apple.atve.androidtv.appletv"),
-        StreamingService("YouTube", "com.google.android.youtube.tv", "com.google.android.youtube"),
+        StreamingService("YouTube", YOUTUBE_TV, "com.google.android.youtube"),
     )
     val packages = services.flatMap { listOfNotNull(it.tvPackage, it.alternative) }.toSet()
 
